@@ -1,5 +1,5 @@
 use super::data::{Data, Period};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// `State` represents the `Game` state or 'phase' and is implemented using the "typestate pattern",
@@ -38,16 +38,16 @@ pub struct NotStartedState {}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct InProgressState {
-    pub start_time: DateTime<Utc>,
+    pub start_time: Timestamp,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PausedState {
-    pub start_time: DateTime<Utc>,
+    pub start_time: Timestamp,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FinishedState {
-    pub start_time: DateTime<Utc>,
-    pub end_time: DateTime<Utc>,
+    pub start_time: Timestamp,
+    pub end_time: Timestamp,
 }
 
 /// `GamePhase` is a marker struct representing the phase or state a game is in and enforces
@@ -67,7 +67,7 @@ impl Default for GamePhase<NotStartedState> {
 
 impl GamePhase<NotStartedState> {
     pub fn start_game(self, mut shared: Data) -> (GamePhase<InProgressState>, Data) {
-        let start_time = Utc::now();
+        let start_time = Timestamp::now();
         shared.periods.push(Period::new(start_time));
 
         let next = GamePhase {
@@ -80,7 +80,7 @@ impl GamePhase<NotStartedState> {
 
 impl GamePhase<InProgressState> {
     pub fn end_period(self, mut shared: Data) -> (GamePhase<PausedState>, Data) {
-        let end_time = Utc::now();
+        let end_time = Timestamp::now();
 
         if let Some(mut period) = shared.periods.pop() {
             period.finish(end_time);
@@ -97,7 +97,7 @@ impl GamePhase<InProgressState> {
     }
 
     pub fn end_game(self, mut shared: Data) -> (GamePhase<FinishedState>, Data) {
-        let end_time = Utc::now();
+        let end_time = Timestamp::now();
         if let Some(mut period) = shared.periods.pop() {
             period.finish(end_time);
             shared.periods.push(period);
@@ -106,7 +106,7 @@ impl GamePhase<InProgressState> {
         let next = GamePhase {
             state: FinishedState {
                 start_time: self.state.start_time,
-                end_time: Utc::now(),
+                end_time: Timestamp::now(),
             },
         };
 
@@ -116,7 +116,7 @@ impl GamePhase<InProgressState> {
 
 impl GamePhase<PausedState> {
     pub fn start_period(self, mut shared: Data) -> (GamePhase<InProgressState>, Data) {
-        shared.periods.push(Period::new(Utc::now()));
+        shared.periods.push(Period::new(Timestamp::now()));
 
         let next = GamePhase {
             state: InProgressState {
@@ -128,7 +128,7 @@ impl GamePhase<PausedState> {
     }
 
     pub fn end_game(self, mut shared: Data) -> (GamePhase<FinishedState>, Data) {
-        let end_time = Utc::now();
+        let end_time = Timestamp::now();
         if let Some(mut period) = shared.periods.pop() {
             period.finish(end_time);
             shared.periods.push(period);
@@ -137,7 +137,7 @@ impl GamePhase<PausedState> {
         let next = GamePhase {
             state: FinishedState {
                 start_time: self.state.start_time,
-                end_time: Utc::now(),
+                end_time: Timestamp::now(),
             },
         };
 

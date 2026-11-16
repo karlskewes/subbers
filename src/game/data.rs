@@ -1,13 +1,13 @@
 use crate::player::{Player, PlayerId};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// `Period` represents time sections of a `Game`. In football/soccer 'half' might be
 /// the official term but here we use `Period` for all.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Period {
-    pub start_time: DateTime<Utc>,
-    pub end_time: Option<DateTime<Utc>>,
+    pub start_time: Timestamp,
+    pub end_time: Option<Timestamp>,
 }
 
 /// `Data` represents the unique data per game.
@@ -19,14 +19,14 @@ pub struct Data {
 }
 
 impl Period {
-    pub const fn new(start_time: DateTime<Utc>) -> Self {
+    pub const fn new(start_time: Timestamp) -> Self {
         Self {
             start_time,
             end_time: None,
         }
     }
 
-    pub const fn finish(&mut self, end_time: DateTime<Utc>) {
+    pub const fn finish(&mut self, end_time: Timestamp) {
         self.end_time = Some(end_time);
     }
 }
@@ -34,7 +34,7 @@ impl Period {
 impl Default for Period {
     fn default() -> Self {
         Self {
-            start_time: Utc::now(),
+            start_time: Timestamp::now(),
             end_time: None,
         }
     }

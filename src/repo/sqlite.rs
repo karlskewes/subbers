@@ -1,4 +1,4 @@
-use chrono::Duration;
+use jiff::{SignedDuration, Timestamp};
 use rusqlite::Connection;
 
 use super::Repo;
@@ -88,17 +88,26 @@ struct PlayerSqlRow {
     name: String,
     number: String,
     play_count: u32,
-    play_start_time: Option<i64>,
-    play_duration: Option<i64>,
+    play_start_time: Option<i64>, // seconds since unix epoch
+    play_duration: Option<i64>,   // seconds
 }
 
 impl TryFrom<PlayerSqlRow> for Player {
     type Error = Error;
 
     fn try_from(row: PlayerSqlRow) -> Result<Self, Self::Error> {
-        let pd = row.play_duration.map_or(Duration::zero(), |d| {
-            chrono::TimeDelta::try_milliseconds(d).unwrap_or(Duration::zero())
-        });
+        let pd = row
+            .play_duration
+            .map_or(SignedDuration::ZERO, |d| SignedDuration::new(d, 0));
+
+        let ps = match row.play_start_time {
+            None => None,
+            Some(v) => Some(Timestamp::from_second(v).map_err(|e| {
+                Error::new(ErrorKind::Internal)
+                    .with_context(format!("player id: {} play_start_time: {}", row.id, v))
+                    .with_source(e)
+            })?),
+        };
 
         let number = JerseyNumber::from_str(&row.number).map_err(|e| {
             Error::new(ErrorKind::Internal)
@@ -111,9 +120,7 @@ impl TryFrom<PlayerSqlRow> for Player {
             name: row.name,
             number,
             play_count: row.play_count,
-            play_start_time: row
-                .play_start_time
-                .map_or_else(|| None, chrono::DateTime::from_timestamp_millis),
+            play_start_time: ps,
             play_duration: pd,
         })
     }
@@ -121,14 +128,14 @@ impl TryFrom<PlayerSqlRow> for Player {
 
 impl From<Player> for PlayerSqlRow {
     fn from(player: Player) -> Self {
-        let pst = player.play_start_time.map(|t| t.timestamp_millis());
+        let pst = player.play_start_time.map(|t| t.as_second());
         PlayerSqlRow {
             id: player.id,
             name: player.name,
             number: player.number.to_string(),
             play_count: player.play_count,
             play_start_time: pst,
-            play_duration: Some(player.play_duration.num_milliseconds()),
+            play_duration: Some(player.play_duration.as_secs()),
         }
     }
 }
@@ -161,8 +168,8 @@ impl SqliteRepo {
                 name            TEXT NOT NULL,
                 number          TEXT NOT NULL,
                 play_count      INTEGER NOT NULL DEFAULT 0,
-                play_start_time INTEGER, -- unix timestamp milliseconds
-                play_duration   INTEGER NOT NULL DEFAULT 0 -- milliseconds
+                play_start_time INTEGER, -- unix timestamp seconds
+                play_duration   INTEGER NOT NULL DEFAULT 0 -- seconds
             );
             ",
         )?;

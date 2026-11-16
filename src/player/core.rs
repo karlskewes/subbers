@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, ErrorKind};
@@ -73,8 +73,8 @@ pub struct Player {
     pub name: String,
     pub number: JerseyNumber,
     pub play_count: u32,
-    pub play_start_time: Option<DateTime<Utc>>,
-    pub play_duration: Duration,
+    pub play_start_time: Option<Timestamp>,
+    pub play_duration: SignedDuration,
 }
 
 impl Player {
@@ -85,7 +85,7 @@ impl Player {
             number,
             play_count: 0,
             play_start_time: None,
-            play_duration: Duration::zero(),
+            play_duration: SignedDuration::ZERO,
         }
     }
 
@@ -100,7 +100,7 @@ impl Player {
         }
 
         self.play_count += 1;
-        self.play_start_time = Some(Utc::now());
+        self.play_start_time = Some(Timestamp::now());
     }
 
     pub fn sub_off(&mut self) {
@@ -110,13 +110,13 @@ impl Player {
         }
 
         if let Some(st) = self.play_start_time {
-            self.play_duration += Utc::now() - st;
+            self.play_duration += st.duration_until(Timestamp::now());
         }
 
         self.play_start_time = None;
     }
 
-    pub fn add_stats(&mut self, play_count: u32, play_duration: Duration) {
+    pub fn add_stats(&mut self, play_count: u32, play_duration: SignedDuration) {
         self.play_count += play_count;
         self.play_duration += play_duration;
     }
@@ -127,7 +127,7 @@ impl Player {
             name: self.name.clone(),
             number: self.number,
             play_count: 0,
-            play_duration: Duration::zero(),
+            play_duration: SignedDuration::ZERO,
             play_start_time: None,
         }
     }

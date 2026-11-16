@@ -1,8 +1,8 @@
 use super::core::{Player, PlayerId};
-use chrono::{DateTime, Duration, TimeDelta, Utc};
+use jiff::{SignedDuration, Timestamp};
 
-fn duration(delta: TimeDelta) -> String {
-    let total_seconds = delta.num_seconds();
+fn duration(delta: SignedDuration) -> String {
+    let total_seconds = delta.as_secs();
     let minutes = total_seconds / 60;
     let seconds = total_seconds % 60;
 
@@ -18,8 +18,8 @@ pub struct PlayerView {
     pub name: String,
     pub play_count: u32,
     pub playing: bool,
-    pub play_start_time: Option<DateTime<Utc>>,
-    pub play_duration: Duration,
+    pub play_start_time: Option<Timestamp>,
+    pub play_duration: SignedDuration,
 }
 
 impl PlayerView {
@@ -29,7 +29,7 @@ impl PlayerView {
 
     pub fn current_period_duration(&self) -> String {
         if let Some(st) = self.play_start_time {
-            return duration(Utc::now() - st);
+            return duration(st.duration_until(Timestamp::now()));
         }
 
         "-".to_string()

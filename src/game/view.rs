@@ -5,17 +5,17 @@ use crate::{
     PlayerId,
     player::{PlayerView, into_player_views},
 };
-use chrono::{DateTime, TimeDelta, Utc};
+use jiff::{SignedDuration, Timestamp};
 
 const TIME_FORMAT_DIGITAL: &str = "%H:%M:%S";
 
-fn digital_time(date: Option<DateTime<Utc>>) -> String {
-    date.map(|d| format!("{}", d.format(TIME_FORMAT_DIGITAL)))
+fn digital_time(date: Option<Timestamp>) -> String {
+    date.map(|d| format!("{}", d.strftime(TIME_FORMAT_DIGITAL)))
         .unwrap_or_else(|| "-".to_string())
 }
 
-fn duration(delta: TimeDelta) -> String {
-    let total_seconds = delta.num_seconds();
+fn duration(delta: SignedDuration) -> String {
+    let total_seconds = delta.as_secs();
     let minutes = total_seconds / 60;
     let seconds = total_seconds % 60;
 
@@ -28,8 +28,8 @@ fn duration(delta: TimeDelta) -> String {
 pub struct GameView {
     pub id: GameId,
     // consider Option<string> for easier consumption
-    pub start_time: Option<DateTime<Utc>>,
-    pub end_time: Option<DateTime<Utc>>,
+    pub start_time: Option<Timestamp>,
+    pub end_time: Option<Timestamp>,
     pub state: GameState,
     pub periods: Vec<Period>,
     pub players: Vec<PlayerView>,
@@ -47,7 +47,7 @@ impl GameView {
 
     pub fn total_duration(&self) -> String {
         match (self.start_time, self.end_time) {
-            (Some(st), None) => duration(Utc::now() - st),
+            (Some(st), None) => duration(Timestamp::now() - st),
             (Some(st), Some(et)) => duration(et - st),
             _ => "-".to_string(),
         }
@@ -57,7 +57,7 @@ impl GameView {
         if let Some(p) = self.periods.last()
             && p.end_time.is_none()
         {
-            return duration(Utc::now() - p.start_time);
+            return duration(Timestamp::now() - p.start_time);
         }
 
         "-".to_string()
