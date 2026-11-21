@@ -185,11 +185,11 @@ impl Repo for SqliteRepo {
     fn count_players(&self) -> Result<usize, Error> {
         let conn = self.get_conn()?;
 
-        let count = conn
+        let count: u32 = conn
             .query_row("SELECT count(id) from player", [], |row| row.get(0))
             .map_err(Error::from)?;
 
-        Ok(count)
+        Ok(count as usize)
     }
 
     #[tracing::instrument(name = "repo.sqlite.list_players", skip_all)]
@@ -368,11 +368,11 @@ impl Repo for SqliteRepo {
     fn count_games(&self) -> Result<usize, Error> {
         let conn = self.get_conn()?;
 
-        let count = conn
+        let count: u32 = conn
             .query_row("SELECT count(id) from game", [], |row| row.get(0))
             .map_err(Error::from)?;
 
-        Ok(count)
+        Ok(count as usize)
     }
 
     #[tracing::instrument(name = "repo.sqlite.list_games", skip_all)]

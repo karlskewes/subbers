@@ -73,14 +73,15 @@ impl AxumMetricsApp {
 
 async fn metrics(State(state): State<MetricState>) -> Result<impl IntoResponse, Error> {
     let mut buffer = String::new();
-    prometheus_client::encoding::text::encode(&mut buffer, &state.prometheus_registry)
+
+    prometheus_client::encoding::prometheus_text::encode(&mut buffer, &state.prometheus_registry)
         .map_err(|e| Error::new(ErrorKind::Internal).with_source(e))?;
 
     let response = Response::builder()
         .status(StatusCode::OK)
         .header(
             header::CONTENT_TYPE,
-            "application/openmetrics-text; version=1.0.0; charset=utf-8",
+            prometheus_client::encoding::prometheus_text::CONTENT_TYPE,
         )
         .body(axum::body::Body::from(buffer))
         .map_err(|e| Error::new(ErrorKind::Internal).with_source(e))?;
