@@ -82,6 +82,10 @@ impl AxumApp {
         let auth_middleware = AuthConfig::new(self.basic_auth).into_middleware();
 
         let router = Router::new()
+            .layer(tower_http::timeout::TimeoutLayer::with_status_code(
+                StatusCode::REQUEST_TIMEOUT,
+                std::time::Duration::from_secs(10),
+            ))
             .route("/", get(home))
             .route("/static/{filename}", get(assets))
             // game

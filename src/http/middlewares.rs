@@ -10,6 +10,10 @@ use prometheus_client::encoding::EncodeLabelSet;
 use prometheus_client::metrics::{counter::Counter, family::Family, histogram::Histogram};
 use std::sync::Arc;
 use tower::ServiceBuilder;
+use tower_http::{
+    request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer},
+    sensitive_headers::{SetSensitiveRequestHeadersLayer, SetSensitiveResponseHeadersLayer},
+};
 
 #[derive(Clone)]
 pub struct AuthConfig {
@@ -160,22 +164,38 @@ pub fn instrument_router(router: axum::Router, metrics: AxumAppMetrics) -> axum:
     let metrics_layer = axum::middleware::from_fn_with_state(metrics, track_metrics);
 
     let trace_layer = tower_http::trace::TraceLayer::new_for_http()
-            .make_span_with(|request: &Request<_>| {
-                tracing::info_span!("http_request", method = ?request.method(), "path" = ?request.uri(), status_code = tracing::field::Empty)
-            })
-            .on_response(
-                |response: &Response,
-                 _latency: std::time::Duration,
-                 span: &tracing::Span| {
-                    span.record("status_code", tracing::field::display(response.status()));
-                },
+        .make_span_with(|request: &Request<_>| {
+            tracing::info_span!(
+                "http_request",
+                method = %request.method(),
+                "uri" = %request.uri(),
+                headers = ?request.headers(),
+                status_code = tracing::field::Empty,
             )
-            .on_failure(())
-    ;
+        })
+        .on_response(
+            |response: &Response, _latency: std::time::Duration, span: &tracing::Span| {
+                span.record("status_code", tracing::field::display(response.status()));
+            },
+        )
+        .on_failure(());
+
+    let headers: Arc<[_]> = Arc::new([header::AUTHORIZATION]);
+    let x_request_id = header::HeaderName::from_static("x-request-id");
 
     router.layer(
         ServiceBuilder::new()
+            .layer(SetSensitiveRequestHeadersLayer::from_shared(Arc::clone(
+                &headers,
+            )))
+            // set `x-request-id` header on all requests
+            .layer(SetRequestIdLayer::new(
+                x_request_id.clone(),
+                MakeRequestUuid,
+            ))
             .layer(trace_layer)
+            .layer(PropagateRequestIdLayer::new(x_request_id))
+            .layer(SetSensitiveResponseHeadersLayer::from_shared(headers))
             .layer(metrics_layer),
     )
 }
